@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BAKERY POS – TOKO ROTI</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --cream: #FDF8F2;
+      --beige: #F3E5D8;
+      --caramel: #B07D56;
+      --espresso: #4A2C2A;
+      --dark: #2C1810;
+    }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--cream);
+      color: var(--dark);
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .brand-font {
+      font-family: 'Playfair Display', serif;
+      color: var(--espresso);
+    }
+    .sidebar {
+      width: 255px;
+      min-height: 100vh;
+      background: linear-gradient(180deg, var(--espresso) 0%, var(--dark) 100%);
+      color: var(--cream);
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 1040;
+      transition: transform 0.25s ease;
+    }
+    .sidebar .nav-link {
+      color: #EAD8C5;
+      border-radius: 12px;
+      margin: 2px 10px;
+      padding: 9px 14px;
+      font-size: 0.92rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .sidebar .nav-link:hover,
+    .sidebar .nav-link.active {
+      background-color: var(--caramel);
+      color: #fff;
+    }
+    .main-wrap {
+      margin-left: 255px;
+      padding: 20px 26px;
+      transition: margin-left 0.25s ease;
+    }
+    .bakery-card {
+      background: #fff;
+      border: 1px solid var(--beige);
+      border-radius: 16px;
+      box-shadow: 0 4px 18px rgba(74, 44, 42, 0.05);
+    }
+    .stat-box { border-left: 5px solid var(--caramel); }
+    .btn-bakery {
+      background-color: var(--espresso);
+      color: #fff;
+      border-radius: 12px;
+      font-weight: 600;
+      border: none;
+    }
+    .btn-bakery:hover { background-color: var(--caramel); color: #fff; }
+    .prod-card {
+      background: #fff;
+      border: 1px solid var(--beige);
+      border-radius: 15px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .prod-card:hover:not(.locked) {
+      transform: translateY(-3px);
+      border-color: var(--caramel);
+      box-shadow: 0 8px 18px rgba(176, 125, 86, 0.18);
+    }
+    .prod-card img { width: 100%; height: 115px; object-fit: cover; }
+    .locked { opacity: 0.6; cursor: not-allowed; }
+    .expired-card { border: 2px solid #dc3545; }
+    .table thead th { background-color: var(--beige); color: var(--espresso); }
+    @media (max-width: 991.98px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .main-wrap { margin-left: 0; padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HALAMAN MASUK TANPA PASSWORD -->
+<div id="loginView" class="min-vh-100 d-flex align-items-center justify-content-center p-3" style="background: linear-gradient(135deg, #FDF8F2 0%, #E7D5C2 100%);">
+  <div class="bakery-card p-4 shadow-lg" style="max-width: 420px; width: 100%;">
+    <div class="text-center mb-4">
+      <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-2" style="width:66px;height:66px;background:var(--espresso);color:#fff;">
+        <i class="bi bi-cake2-fill fs-2"></i>
+      </div>
+      <h3 class="fw-bold mb-1">BAKERY POS</h3>
+      <p class="text-muted small mb-0">Point of Sale & Manajemen Toko Roti</p>
+    </div>
+
+    <form onsubmit="handleLogin(event)">
+      <div class="mb-3">
+        <label class="form-label fw-semibold small">Pilih Akun / Peran</label>
+        <select id="loginAccount" class="form-select" required></select>
+      </div>
+      <button type="submit" class="btn btn-bakery w-100 py-2">
+        <i class="bi bi-box-arrow-in-right me-1"></i> Masuk Aplikasi
+      </button>
+    </form>
+
+    <div class="mt-3 d-grid gap-2">
+      <button type="button" class="btn btn-outline-dark btn-sm rounded-3" onclick="quickEnter('admin')">
+        Masuk Cepat sebagai Admin
+      </button>
+      <button type="button" class="btn btn-outline-secondary btn-sm rounded-3" onclick="quickEnter('kasir')">
+        Masuk Cepat sebagai Kasir
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- APLIKASI UTAMA -->
+<div id="appView" class="d-none">
+  <aside class="sidebar" id="sidebar">
+    <div class="p-3 text-center border-bottom border-light border-opacity-10">
+      <h4 class="brand-font text-white mb-0"><i class="bi bi-shop text-warning me-1"></i>BAKERY POS</h4>
+      <small id="sidebarStoreName" class="text-white-50">Toko Roti Modern</small>
+    </div>
+    <div class="p-3 text-center border-bottom border-light border-opacity-10">
+      <div id="activeUserName" class="fw-semibold small"></div>
+      <span id="activeUserRole" class="badge bg-warning text-dark text-uppercase mt-1"></span>
+    </div>
+    <nav class="nav flex-column mt-2 pb-4" id="menuList">
+      <a class="nav-link admin-only" data-page="dashboard" onclick="showPage('dashboard')"><i class="bi bi-speedometer2"></i> 1. Dashboard</a>
+      <a class="nav-link" data-page="pos" onclick="showPage('pos')"><i class="bi bi-cart-check"></i> 2. Kasir / Transaksi</a>
+      <a class="nav-link" data-page="products" onclick="showPage('products')"><i class="bi bi-box-seam"></i> 3. Data Produk</a>
+      <a class="nav-link admin-only" data-page="categories" onclick="showPage('categories')"><i class="bi bi-tags"></i> 4. Kategori Produk</a>
+      <a class="nav-link" data-page="stock" onclick="showPage('stock')"><i class="bi bi-arrow-left-right"></i> 5. Manajemen Stok</a>
+      <a class="nav-link" data-page="customers" onclick="showPage('customers')"><i class="bi bi-people"></i> 6. Pelanggan</a>
+      <a class="nav-link admin-only" data-page="employees" onclick="showPage('employees')"><i class="bi bi-person-badge"></i> 7. Karyawan</a>
+      <a class="nav-link admin-only" data-page="reports" onclick="showPage('reports')"><i class="bi bi-file-earmark-bar-graph"></i> 8. Laporan Penjualan</a>
+      <a class="nav-link admin-only" data-page="settings" onclick="showPage('settings')"><i class="bi bi-gear"></i> 9. Pengaturan</a>
+      <a class="nav-link text-danger mt-3" onclick="logout()"><i class="bi bi-box-arrow-left"></i> 10. Keluar</a>
+    </nav>
+  </aside>
+
+  <main class="main-wrap">
+    <div class="d-flex justify-content-between align-items-center mb-3 d-lg-none bakery-card p-2 px-3">
+      <button class="btn btn-bakery btn-sm" onclick="document.getElementById('sidebar').classList.toggle('open')"><i class="bi bi-list fs-5"></i></button>
+      <span class="fw-bold">BAKERY POS</span>
+      <span id="mobileDate" class="small text-muted"></span>
+    </div>
+
+    <div id="toastAlert" class="alert alert-success py-2 small d-none"></div>
+
+    <!-- 1. DASHBOARD -->
+    <section id="page-dashboard" class="page-section d-none">
+      <h2 class="fw-bold mb-3">Dashboard Admin</h2>
+      <div class="row g-3 mb-3" id="dashStats"></div>
+      <div class="row g-3 mb-3" id="dashAlerts"></div>
+      <div class="row g-3 mb-3">
+        <div class="col-lg-6"><div class="bakery-card p-3"><h6 class="fw-bold">Grafik Penjualan Harian (7 Hari)</h6><canvas id="dailyChart" height="150"></canvas></div></div>
+        <div class="col-lg-6"><div class="bakery-card p-3"><h6 class="fw-bold">Grafik Penjualan Bulanan</h6><canvas id="monthlyChart" height="150"></canvas></div></div>
+      </div>
+      <div class="row g-3">
+        <div class="col-lg-5"><div class="bakery-card p-3"><h6 class="fw-bold">Produk Paling Laris</h6><div id="dashTopProd"></div></div></div>
+        <div class="col-lg-7"><div class="bakery-card p-3"><h6 class="fw-bold">Transaksi Terbaru</h6><div id="dashRecentTrx"></div></div></div>
+      </div>
+    </section>
+
+    <!-- 2. KASIR / POS -->
+    <section id="page-pos" class="page-section d-none">
+      <h2 class="fw-bold mb-3">Kasir / Transaksi</h2>
+      <div class="row g-3">
+        <div class="col-lg-8">
+          <div class="bakery-card p-3 mb-3">
+            <div class="row g-2">
+              <div class="col-md-6"><input type="text" id="posSearch" class="form-control" placeholder="Cari kode atau nama roti..." oninput="renderPosGrid()" /></div>
+              <div class="col-md-6"><select id="posCatFilter" class="form-select" onchange="renderPosGrid()"></select></div>
+            </div>
+          </div>
+          <div class="row g-3" id="posGrid"></div>
+        </div>
+        <div class="col-lg-4">
+          <div class="bakery-card p-3">
+            <h5 class="fw-bold border-bottom pb-2">Keranjang</h5>
+            <div class="mb-2">
+              <label class="small fw-semibold">Pelanggan</label>
+              <select id="posCustomer" class="form-select form-select-sm"></select>
+            </div>
+            <div id="cartList" class="my-2" style="max-height:240px;overflow-y:auto;"></div>
+            <div class="border-top pt-2 small">
+              <div class="d-flex justify-content-between mb-1"><span>Subtotal</span><strong id="cartSubtotal">Rp 0</strong></div>
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span>Diskon Transaksi (Rp)</span>
+                <input type="number" id="trxDisc" class="form-control form-control-sm text-end w-50" value="0" min="0" oninput="renderCart()" />
+              </div>
+              <div class="d-flex justify-content-between fs-5 fw-bold border-top pt-2 mb-2">
+                <span>Total Bayar</span><span id="cartTotal" class="text-success">Rp 0</span>
+              </div>
+              <div class="mb-2">
+                <label class="fw-semibold">Metode Pembayaran</label>
+                <select id="payMethod" class="form-select form-select-sm" onchange="onPayMethodChange()">
+                  <option>Tunai</option><option>Transfer</option><option>QRIS</option>
+                </select>
+              </div>
+              <div class="mb-2">
+                <label class="fw-semibold">Uang Diterima (Rp)</label>
+                <input type="number" id="amountPaid" class="form-control fw-bold" min="0" oninput="renderCart()" />
+              </div>
+              <div class="d-flex justify-content-between p-2 rounded-3 mb-3" style="background:var(--cream);">
+                <span>Kembalian</span><strong id="changeAmt" class="text-primary">Rp 0</strong>
+              </div>
+              <button class="btn btn-bakery w-100 py-2" id="btnPay" disabled onclick="processCheckout()">Simpan & Cetak Struk</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. DATA PRODUK -->
+    <section id="page-products" class="page-section d-none">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="fw-bold mb-0">Data Produk Roti</h2>
+        <button class="btn btn-bakery" data-bs-toggle="modal" data-bs-target="#productModal" onclick="openProductModal()"><i class="bi bi-plus-lg"></i> Tambah Produk</button>
+      </div>
+      <div class="bakery-card p-3 table-responsive" id="productsTable"></div>
+    </section>
+
+    <!-- 4. KATEGORI PRODUK -->
+    <section id="page-categories" class="page-section d-none">
+      <h2 class="fw-bold mb-3">Kategori Produk</h2>
+      <div class="row g-3">
+        <div class="col-md-4">
+          <div class="bakery-card p-3">
+            <h6 class="fw-bold">Tambah Kategori</h6>
+            <form onsubmit="addCategory(event)">
+              <input type="text" id="catName" class="form-control mb-2" placeholder="Nama kategori (misal: Roti Keju)" required />
+              <input type="text" id="catDesc" class="form-control mb-2" placeholder="Deskripsi singkat" />
+              <button class="btn btn-bakery w-100">Simpan</button>
+            </form>
+          </div>
+        </div>
+        <div class="col-md-8"><div class="bakery-card p-3 table-responsive" id="categoriesTable"></div></div>
+      </div>
+    </section>
+
+    <!-- 5. MANAJEMEN STOK -->
+    <section id="page-stock" class="page-section d-none">
+      <h2 class="fw-bold mb-3">Manajemen Stok, Produksi & Barang Rusak</h2>
+      <div class="row g-3 mb-3">
+        <div class="col-md-6">
+          <div class="bakery-card p-3">
+            <h6 class="fw-bold text-success"><i class="bi bi-plus-circle"></i> Tambah Batch Produksi (Stok Masuk)</h6>
+            <form onsubmit="addProduction(event)">
+              <select id="prodBatchItem" class="form-select mb-2" required></select>
+              <div class="row g-2 mb-2">
+                <div class="col-6"><input type="number" id="prodBatchQty" class="form-control" placeholder="Jumlah produksi" min="1" required /></div>
+                <div class="col-6"><input type="date" id="prodBatchExp" class="form-control" required /></div>
+              </div>
+              <input type="text" id="prodBatchBaker" class="form-control mb-2" placeholder="Nama baker / catatan batch" />
+              <button class="btn btn-bakery w-100">Tambah Stok Produksi</button>
+            </form>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="bakery-card p-3">
+            <h6 class="fw-bold text-danger"><i class="bi bi-trash"></i> Catat Produk Rusak / Kedaluwarsa Terbuang</h6>
+            <form onsubmit="addWaste(event)">
+              <select id="wasteItem" class="form-select mb-2" required></select>
+              <div class="row g-2 mb-2">
+                <div class="col-6"><input type="number" id="wasteQty" class="form-control" placeholder="Jumlah terbuang" min="1" required /></div>
+                <div class="col-6">
+                  <select id="wasteReason" class="form-select">
+                    <option>Kedaluwarsa</option><option>Rusak / Cacat Produksi</option><option>Jatuh / Terkontaminasi</option>
+                  </select>
+                </div>
+              </div>
+              <input type="text" id="wasteNotes" class="form-control mb-2" placeholder="Keterangan" />
+              <button class="btn btn-danger w-100 rounded-3 fw-semibold">Catat Barang Terbuang</button>
+            </form>
+          </div>
+        </div>
+      </div>
+      <div class="row g-3">
+        <div class="col-lg-7"><div class="bakery-card p-3 table-responsive" id="stockHistoryTable"></div></div>
+        <div class="col-lg-5"><div class="bakery-card p-3 table-responsive" id="wasteTable"></div></div>
+      </div>
+    </section>
+
+    <!-- 6. PELANGGAN -->
+    <section id="page-customers" class="page-section d-none">
+      <h2 class="fw-bold mb-3">Manajemen Pelanggan</h2>
+      <div class="row g-3">
+        <div class="col-md-4">
+          <div class="bakery-card p-3">
+            <h6 class="fw-bold">Tambah Pelanggan</h6>
+            <form onsubmit="addCustomer(event)">
+              <input type="text" id="custName" class="form-control mb-2" placeholder="Nama pelanggan" required />
+              <input type="text" id="custPhone" class="form-control mb-2" placeholder="Nomor telepon" required />
+              <textarea id="custAddr" class="form-control mb-2" placeholder="Alamat" rows="2"></textarea>
+              <button class="btn btn-bakery w-100">Simpan Pelanggan</button>
+            </form>
+          </div>
+        </div>
+        <div class="col-md-8"><div class="bakery-card p-3 table-responsive" id="customersTable"></div></div>
+      </div>
+    </section>
+
+    <!-- 7. KARYAWAN -->
+    <section id="page-employees" class="page-section d-none">
+      <h2 class="fw-bold mb-3">Manajemen Karyawan</h2>
+      <div class="row g-3">
+        <div class="col-md-4">
+          <div class="bakery-card p-3">
+            <h6 class="fw-bold">Tambah Karyawan</h6>
+            <form onsubmit="addEmployee(event)">
+              <input type="text" id="empName" class="form-control mb-2" placeholder="Nama karyawan" required />
+              <input type="text" id="empPos" class="form-control mb-2" placeholder="Jabatan (Kasir / Baker)" required />
+              <select id="empRole" class="form-select mb-2"><option value="kasir">kasir</option><option value="admin">admin</option></select>
+              <button class="btn btn-bakery w-100">Simpan Karyawan</button>
+            </form>
+          </div>
+        </div>
+        <div class="col-md-8"><div class="bakery-card p-3 table-responsive" id="employeesTable"></div></div>
+      </div>
+    </section>
+
+    <!-- 8. LAPORAN PENJUALAN -->
+    <section id="page-reports" class="page-section d-none">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="fw-bold mb-0">Laporan Penjualan</h2>
+        <div class="d-flex gap-2">
+          <button class="btn btn-outline-dark btn-sm" onclick="window.print()"><i class="bi bi-printer"></i> Cetak</button>
+          <button class="btn btn-success btn-sm" onclick="exportCSV()"><i class="bi bi-file-earmark-excel"></i> Export Excel (CSV)</button>
+        </div>
+      </div>
+      <div class="bakery-card p-3 mb-3">
+        <div class="row g-2 align-items-end">
+          <div class="col-md-3"><label class="small fw-semibold">Periode Cepat</label>
+            <select id="repPeriod" class="form-select form-select-sm" onchange="applyPeriodPreset()">
+              <option value="all">Semua Waktu</option><option value="daily">Harian (Hari Ini)</option>
+              <option value="weekly">Mingguan (7 Hari)</option><option value="monthly">Bulanan</option><option value="yearly">Tahunan</option>
+            </select>
+          </div>
+          <div class="col-md-3"><label class="small fw-semibold">Dari Tanggal</label><input type="date" id="repFrom" class="form-control form-control-sm" onchange="renderReports()" /></div>
+          <div class="col-md-3"><label class="small fw-semibold">Sampai Tanggal</label><input type="date" id="repTo" class="form-control form-control-sm" onchange="renderReports()" /></div>
+        </div>
+      </div>
+      <div class="row g-3 mb-3" id="repSummary"></div>
+      <div class="bakery-card p-3 table-responsive" id="reportsTable"></div>
+    </section>
+
+    <!-- 9. PENGATURAN -->
+    <section id="page-settings" class="page-section d-none">
+      <h2 class="fw-bold mb-3">Pengaturan Toko & Struk</h2>
+      <div class="bakery-card p-4" style="max-width:600px;">
+        <form onsubmit="saveSettings(event)">
+          <div class="mb-2"><label class="form-label fw-semibold">Nama Toko Roti</label><input type="text" id="setName" class="form-control" required /></div>
+          <div class="mb-2"><label class="form-label fw-semibold">Alamat Toko</label><textarea id="setAddr" class="form-control" rows="2" required></textarea></div>
+          <div class="mb-2"><label class="form-label fw-semibold">No. Telepon</label><input type="text" id="setPhone" class="form-control" required /></div>
+          <div class="mb-2"><label class="form-label fw-semibold">Ukuran Kertas Thermal</label>
+            <select id="setPaper" class="form-select"><option value="58mm">58mm</option><option value="80mm">80mm</option></select>
+          </div>
+          <div class="mb-3"><label class="form-label fw-semibold">Ucapan Terima Kasih</label><input type="text" id="setFooter" class="form-control" /></div>
+          <button class="btn btn-bakery">Simpan Pengaturan</button>
+        </form>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- MODAL TAMBAH/EDIT PRODUK -->
+<div class="modal fade" id="productModal" tabindex="-1">
+  <div class="modal-dialog">
+    <form class="modal-content" onsubmit="saveProduct(event)">
+      <div class="modal-header"><h5 class="modal-title fw-bold" id="productModalTitle">Produk Roti</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" id="prodId" />
+        <div class="row g-2 mb-2">
+          <div class="col-6"><label class="small fw-semibold">Kode Produk</label><input type="text" id="prodCode" class="form-control" required /></div>
+          <div class="col-6"><label class="small fw-semibold">Kategori</label><select id="prodCat" class="form-select" required></select></div>
+        </div>
+        <div class="mb-2"><label class="small fw-semibold">Nama Roti</label><input type="text" id="prodName" class="form-control" required /></div>
+        <div class="row g-2 mb-2">
+          <div class="col-6"><label class="small fw-semibold">Harga Modal (Rp)</label><input type="number" id="prodCost" class="form-control" min="0" required /></div>
+          <div class="col-6"><label class="small fw-semibold">Harga Jual (Rp)</label><input type="number" id="prodPrice" class="form-control" min="0" required /></div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6"><label class="small fw-semibold">Stok</label><input type="number" id="prodStock" class="form-control" min="0" required /></div>
+          <div class="col-6"><label class="small fw-semibold">URL Foto Roti</label><input type="url" id="prodImg" class="form-control" placeholder="https://..." /></div>
+        </div>
+        <div class="row g-2">
+          <div class="col-6"><label class="small fw-semibold">Tgl Produksi</label><input type="date" id="prodDate" class="form-control" required /></div>
+          <div class="col-6"><label class="small fw-semibold">Tgl Kedaluwarsa</label><input type="date" id="prodExp" class="form-control" required /></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="submit" class="btn btn-bakery">Simpan</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL STRUK THERMAL -->
+<div class="modal fade" id="receiptModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-body" id="receiptBody" style="font-family:'Courier New',monospace;font-size:12px;"></div>
+      <div class="modal-footer justify-content-between">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+        <button class="btn btn-bakery btn-sm" onclick="printReceiptArea()"><i class="bi bi-printer"></i> Cetak Struk</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const daysOffset = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const rp = (n) => "Rp " + Number(n || 0).toLocaleString("id-ID");
+const SAMPLE_IMG = "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=400&q=80";
+
+const DEFAULT_DB = {
+  settings: {
+    storeName: "BAKERY POS – TOKO ROTI",
+    address: "Jl. Jend. Sudirman No. 45, Bandar Lampung",
+    phone: "0812-3456-7890",
+    paperSize: "80mm",
+    footer: "Terima kasih telah berbelanja! Nikmati roti hangat setiap hari."
+  },
+  users: [
+    { id: 1, name: "Budi Santoso", position: "Admin / Manager", role: "admin" },
+    { id: 2, name: "Siti Aminah", position: "Kasir Utama", role: "kasir" }
+  ],
+  categories: [
+    { id: 1, name: "Roti Tawar", desc: "Roti tawar putih & gandum" },
+    { id: 2, name: "Roti Cokelat", desc: "Aneka roti cokelat" },
+    { id: 3, name: "Roti Keju", desc: "Roti gurih keju" },
+    { id: 4, name: "Donat", desc: "Donat lembut aneka rasa" },
+    { id: 5, name: "Croissant", desc: "Pastry berlapis mentega" },
+    { id: 6, name: "Roti Isi", desc: "Roti isi gurih & manis" },
+    { id: 7, name: "Kue dan Pastry", desc: "Kue dan pastry pilihan" }
+  ],
+  products: [
+    { id: 1, code: "RT-01", catId: 1, name: "Roti Tawar Gandum", cost: 12000, price: 18000, stock: 22, prodDate: todayStr(), expDate: daysOffset(4), img: SAMPLE_IMG },
+    { id: 2, code: "RT-02", catId: 2, name: "Choco Lava Bun", cost: 7500, price: 13000, stock: 28, prodDate: todayStr(), expDate: daysOffset(3), img: SAMPLE_IMG },
+    { id: 3, code: "RT-03", catId: 3, name: "Double Cheese Roll", cost: 8500, price: 15000, stock: 4, prodDate: todayStr(), expDate: daysOffset(2), img: SAMPLE_IMG },
+    { id: 4, code: "RT-04", catId: 4, name: "Donat Glaze Klasik", cost: 5000, price: 9500, stock: 16, prodDate: todayStr(), expDate: daysOffset(1), img: SAMPLE_IMG },
+    { id: 5, code: "RT-05", catId: 5, name: "Butter Croissant", cost: 13000, price: 22000, stock: 14, prodDate: todayStr(), expDate: daysOffset(3), img: SAMPLE_IMG },
+    { id: 6, code: "RT-06", catId: 7, name: "Cinnamon Roll (Expired)", cost: 10000, price: 18000, stock: 6, prodDate: daysOffset(-4), expDate: daysOffset(-1), img: SAMPLE_IMG }
+  ],
+  customers: [
+    { id: 1, name: "Pelanggan Umum", phone: "-", address: "Walk-in" },
+    { id: 2, name: "Andi Wijaya", phone: "081277889900", address: "Kedaton, Bandar Lampung" }
+  ],
+  transactions: [],
+  stockHistory: [],
+  waste: []
+};
+
+let db = JSON.parse(localStorage.getItem("bakery_pos_nopass_db")) || structuredClone(DEFAULT_DB);
+let currentUser = null;
+let cart = [];
+let dailyChartInst = null, monthlyChartInst = null;
+let prodModalInst = null, receiptModalInst = null;
+
+function saveDB() { localStorage.setItem("bakery_pos_nopass_db", JSON.stringify(db)); }
+function notify(msg, type = "success") {
+  const el = document.getElementById("toastAlert");
+  el.className = `alert alert-${type} py-2 small`;
+  el.innerText = msg;
+  el.classList.remove("d-none");
+  setTimeout(() => el.classList.add("d-none"), 3000);
+}
+
+function populateLoginAccounts() {
+  document.getElementById("loginAccount").innerHTML = db.users
+    .map(u => `<option value="${u.id}">${u.name} (${u.role.toUpperCase()})</option>`)
+    .join("");
+}
+
+function enterWithUser(userObj) {
+  currentUser = userObj;
+  document.getElementById("loginView").classList.add("d-none");
+  document.getElementById("appView").classList.remove("d-none");
+  document.getElementById("activeUserName").innerText = userObj.name;
+  document.getElementById("activeUserRole").innerText = userObj.role;
+  document.getElementById("sidebarStoreName").innerText = db.settings.storeName;
+  document.getElementById("mobileDate").innerText = todayStr();
+
+  document.querySelectorAll(".admin-only").forEach(el => {
+    el.style.display = userObj.role === "admin" ? "flex" : "none";
+  });
+
+  prodModalInst = bootstrap.Modal.getOrCreateInstance(document.getElementById("productModal"));
+  receiptModalInst = bootstrap.Modal.getOrCreateInstance(document.getElementById("receiptModal"));
+  showPage(userObj.role === "admin" ? "dashboard" : "pos");
+}
+
+function handleLogin(e) {
+  e.preventDefault();
+  const id = Number(document.getElementById("loginAccount").value);
+  const found = db.users.find(x => x.id === id) || db.users[0];
+  enterWithUser(found);
+}
+
+function quickEnter(role) {
+  const found = db.users.find(x => x.role === role) || db.users[0];
+  enterWithUser(found);
+}
+
+function logout() {
+  currentUser = null;
+  cart = [];
+  populateLoginAccounts();
+  document.getElementById("appView").classList.add("d-none");
+  document.getElementById("loginView").classList.remove("d-none");
+}
+
+function showPage(page) {
+  document.querySelectorAll(".page-section").forEach(s => s.classList.add("d-none"));
+  document.getElementById("page-" + page).classList.remove("d-none");
+  document.querySelectorAll("#menuList .nav-link").forEach(a => a.classList.toggle("active", a.dataset.page === page));
+  document.getElementById("sidebar").classList.remove("open");
+
+  if (page === "dashboard") renderDashboard();
+  if (page === "pos") { populatePosFilters(); renderPosGrid(); renderCart(); }
+  if (page === "products") renderProductsTable();
+  if (page === "categories") renderCategoriesTable();
+  if (page === "stock") { populateStockSelects(); renderStockTables(); }
+  if (page === "customers") renderCustomersTable();
+  if (page === "employees") renderEmployeesTable();
+  if (page === "reports") renderReports();
+  if (page === "settings") loadSettingsForm();
+}
+
+/* DASHBOARD */
+function renderDashboard() {
+  const today = todayStr();
+  const todayTrx = db.transactions.filter(t => t.date.startsWith(today));
+  const salesToday = todayTrx.reduce((s, t) => s + t.total, 0);
+  const profitToday = todayTrx.reduce((s, t) => s + t.profit, 0);
+  const totalStock = db.products.reduce((s, p) => s + Number(p.stock), 0);
+
+  document.getElementById("dashStats").innerHTML = `
+    <div class="col-6 col-xl"><div class="bakery-card stat-box p-3"><small class="text-muted">Penjualan Hari Ini</small><h5 class="fw-bold text-success mb-0">${rp(salesToday)}</h5></div></div>
+    <div class="col-6 col-xl"><div class="bakery-card stat-box p-3"><small class="text-muted">Keuntungan Hari Ini</small><h5 class="fw-bold text-primary mb-0">${rp(profitToday)}</h5></div></div>
+    <div class="col-6 col-xl"><div class="bakery-card stat-box p-3"><small class="text-muted">Transaksi Hari Ini</small><h5 class="fw-bold mb-0">${todayTrx.length}</h5></div></div>
+    <div class="col-6 col-xl"><div class="bakery-card stat-box p-3"><small class="text-muted">Produk Roti</small><h5 class="fw-bold mb-0">${db.products.length}</h5></div></div>
+    <div class="col-12 col-xl"><div class="bakery-card stat-box p-3"><small class="text-muted">Stok Tersedia</small><h5 class="fw-bold mb-0">${totalStock} pcs</h5></div></div>
+  `;
+
+  const lowStock = db.products.filter(p => p.stock <= 5);
+  const expAlert = db.products.filter(p => p.expDate <= daysOffset(2));
+  document.getElementById("dashAlerts").innerHTML = `
+    <div class="col-md-6"><div class="alert alert-warning small mb-0 rounded-3"><strong>Stok Menipis (<=5):</strong> ${lowStock.length ? lowStock.map(x => `${x.name} (${x.stock})`).join(", ") : "Aman"}</div></div>
+    <div class="col-md-6"><div class="alert alert-danger small mb-0 rounded-3"><strong>Kedaluwarsa / Dekat Exp:</strong> ${expAlert.length ? expAlert.map(x => `${x.name} [${x.expDate}]`).join(", ") : "Aman"}</div></div>
+  `;
+
+  const labels7 = [], data7 = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = daysOffset(-i);
+    labels7.push(d.slice(5));
+    data7.push(db.transactions.filter(t => t.date.startsWith(d)).reduce((s, t) => s + t.total, 0));
+  }
+  if (dailyChartInst) dailyChartInst.destroy();
+  dailyChartInst = new Chart(document.getElementById("dailyChart"), {
+    type: "bar", data: { labels: labels7, datasets: [{ label: "Omzet (Rp)", data: data7, backgroundColor: "#B07D56", borderRadius: 6 }] }
+  });
+
+  const months = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+  const yr = new Date().getFullYear() + "-";
+  const dataM = months.map((_, idx) => {
+    const mKey = yr + String(idx + 1).padStart(2, "0");
+    return db.transactions.filter(t => t.date.startsWith(mKey)).reduce((s, t) => s + t.total, 0);
+  });
+  if (monthlyChartInst) monthlyChartInst.destroy();
+  monthlyChartInst = new Chart(document.getElementById("monthlyChart"), {
+    type: "line", data: { labels: months, datasets: [{ label: "Omzet Bulanan (Rp)", data: dataM, borderColor: "#4A2C2A", tension: 0.3 }] }
+  });
+
+  const soldMap = {};
+  db.transactions.forEach(t => t.items.forEach(i => { soldMap[i.name] = (soldMap[i.name] || 0) + i.qty; }));
+  const topArr = Object.entries(soldMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  document.getElementById("dashTopProd").innerHTML = topArr.length
+    ? `<ul class="list-group list-group-flush small">${topArr.map(([k, v]) => `<li class="list-group-item d-flex justify-content-between"><span>${k}</span><span class="badge bg-success">${v} pcs</span></li>`).join("")}</ul>`
+    : `<p class="text-muted small mb-0">Belum ada transaksi.</p>`;
+
+  const recent = [...db.transactions].reverse().slice(0, 5);
+  document.getElementById("dashRecentTrx").innerHTML = recent.length
+    ? `<table class="table table-sm small mb-0"><thead><tr><th>Invoice</th><th>Kasir</th><th>Bayar</th><th>Total</th><th>Struk</th></tr></thead><tbody>${recent.map(t => `<tr><td>${t.invoice}</td><td>${t.cashier}</td><td>${t.method}</td><td>${rp(t.total)}</td><td><button class="btn btn-sm btn-outline-dark py-0" onclick="openReceipt('${t.invoice}')"><i class="bi bi-printer"></i></button></td></tr>`).join("")}</tbody></table>`
+    : `<p class="text-muted small mb-0">Belum ada transaksi.</p>`;
+}
+
+/* POS KASIR */
+function populatePosFilters() {
+  document.getElementById("posCatFilter").innerHTML = `<option value="">Semua Kategori</option>` + db.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+  document.getElementById("posCustomer").innerHTML = db.customers.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+}
+
+function renderPosGrid() {
+  const q = document.getElementById("posSearch").value.toLowerCase();
+  const cat = document.getElementById("posCatFilter").value;
+  const today = todayStr();
+
+  const list = db.products.filter(p => {
+    const matchQ = p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q);
+    const matchC = !cat || String(p.catId) === cat;
+    return matchQ && matchC;
+  });
+
+  document.getElementById("posGrid").innerHTML = list.map(p => {
+    const isExp = p.expDate < today;
+    const isEmpty = p.stock <= 0;
+    const catName = (db.categories.find(c => c.id == p.catId) || {}).name || "-";
+    return `
+      <div class="col-6 col-md-4">
+        <div class="prod-card h-100 ${isExp ? 'locked expired-card' : (isEmpty ? 'locked' : '')}" onclick="addToCart(${p.id})">
+          <img src="${p.img || SAMPLE_IMG}" alt="${p.name}" />
+          <div class="p-2">
+            <span class="badge bg-light text-dark border" style="font-size:10px;">${catName}</span>
+            <div class="fw-bold small text-truncate mt-1">${p.name}</div>
+            <div class="fw-bold text-success small">${rp(p.price)}</div>
+            <div class="d-flex justify-content-between mt-1" style="font-size:11px;">
+              <span>Stok: <b>${p.stock}</b></span>
+              ${isExp ? '<span class="badge bg-danger">EXPIRED</span>' : (isEmpty ? '<span class="badge bg-secondary">HABIS</span>' : `<span>Exp: ${p.expDate}</span>`)}
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+function addToCart(id) {
+  const p = db.products.find(x => x.id === id);
+  if (!p) return;
+  if (p.expDate < todayStr()) return alert("Produk sudah kedaluwarsa dan tidak boleh dijual!");
+  if (p.stock <= 0) return alert("Stok produk habis!");
+
+  const item = cart.find(x => x.id === id);
+  if (item) {
+    if (item.qty + 1 > p.stock) return alert("Melebihi stok tersedia!");
+    item.qty++;
+  } else {
+    cart.push({ id: p.id, name: p.name, price: p.price, cost: p.cost, stock: p.stock, qty: 1, disc: 0 });
+  }
+  renderCart();
+}
+
+function changeCartQty(idx, delta) {
+  const next = cart[idx].qty + delta;
+  if (next <= 0) cart.splice(idx, 1);
+  else if (next > cart[idx].stock) return alert("Stok maksimal: " + cart[idx].stock);
+  else cart[idx].qty = next;
+  renderCart();
+}
+
+function onPayMethodChange() {
+  const m = document.getElementById("payMethod").value;
+  if (m !== "Tunai") {
+    const sub = cart.reduce((s, i) => s + Math.max(0, i.price * i.qty - i.disc), 0);
+    const td = Number(document.getElementById("trxDisc").value || 0);
+    document.getElementById("amountPaid").value = Math.max(0, sub - td);
+  }
+  renderCart();
+}
+
+function renderCart() {
+  const listEl = document.getElementById("cartList");
+  if (!cart.length) {
+    listEl.innerHTML = `<div class="text-center text-muted small py-3">Keranjang kosong</div>`;
+    document.getElementById("cartSubtotal").innerText = "Rp 0";
+    document.getElementById("cartTotal").innerText = "Rp 0";
+    document.getElementById("changeAmt").innerText = "Rp 0";
+    document.getElementById("btnPay").disabled = true;
+    return;
+  }
+
+  let sub = 0;
+  listEl.innerHTML = cart.map((item, idx) => {
+    const line = Math.max(0, item.price * item.qty - item.disc);
+    sub += line;
+    return `
+      <div class="border-bottom pb-2 mb-2 small">
+        <div class="d-flex justify-content-between fw-semibold">
+          <span>${item.name}</span>
+          <button class="btn btn-sm text-danger p-0" onclick="cart.splice(${idx},1);renderCart()"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-1">
+          <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-secondary" onclick="changeCartQty(${idx},-1)">-</button>
+            <span class="btn btn-light disabled">${item.qty}</span>
+            <button class="btn btn-outline-secondary" onclick="changeCartQty(${idx},1)">+</button>
+          </div>
+          <span>Diskon: <input type="number" style="width:65px" min="0" value="${item.disc}" onchange="cart[${idx}].disc=Math.max(0,Number(this.value));renderCart()" /></span>
+          <strong>${rp(line)}</strong>
+        </div>
+      </div>`;
+  }).join("");
+
+  const trxDisc = Math.max(0, Number(document.getElementById("trxDisc").value || 0));
+  const total = Math.max(0, sub - trxDisc);
+  const paid = Number(document.getElementById("amountPaid").value || 0);
+  const diff = paid - total;
+
+  document.getElementById("cartSubtotal").innerText = rp(sub);
+  document.getElementById("cartTotal").innerText = rp(total);
+  document.getElementById("changeAmt").innerText = diff >= 0 ? rp(diff) : "Kurang " + rp(Math.abs(diff));
+  document.getElementById("btnPay").disabled = !(paid >= total && total > 0);
+}
+
+function processCheckout() {
+  const sub = cart.reduce((s, i) => s + Math.max(0, i.price * i.qty - i.disc), 0);
+  const trxDisc = Math.max(0, Number(document.getElementById("trxDisc").value || 0));
+  const total = Math.max(0, sub - trxDisc);
+  const paid = Number(document.getElementById("amountPaid").value || 0);
+  const cust = db.customers.find(c => c.id == document.getElementById("posCustomer").value) || { name: "Umum" };
+  const invoice = "INV-" + Date.now().toString().slice(-6);
+
+  let profit = -trxDisc;
+  cart.forEach(item => {
+    const prod = db.products.find(p => p.id === item.id);
+    prod.stock -= item.qty;
+    profit += ((item.price - item.cost) * item.qty) - item.disc;
+    db.stockHistory.push({ date: new Date().toLocaleString("id-ID"), prodName: item.name, type: "OUT", qty: item.qty, note: "Penjualan " + invoice });
+  });
+
+  const trxObj = {
+    invoice,
+    date: new Date().toISOString(),
+    cashier: currentUser.name,
+    customer: cust.name,
+    items: structuredClone(cart),
+    subtotal: sub,
+    discount: trxDisc,
+    total,
+    profit,
+    paid,
+    change: paid - total,
+    method: document.getElementById("payMethod").value
+  };
+  db.transactions.push(trxObj);
+  saveDB();
+
+  cart = [];
+  document.getElementById("trxDisc").value = 0;
+  document.getElementById("amountPaid").value = "";
+  renderPosGrid();
+  renderCart();
+  openReceipt(invoice);
+}
+
+function openReceipt(invoice) {
+  const t = db.transactions.find(x => x.invoice === invoice);
+  if (!t) return;
+  const s = db.settings;
+  document.getElementById("receiptBody").innerHTML = `
+    <div class="text-center fw-bold">${s.storeName}</div>
+    <div class="text-center small">${s.address}<br>Telp: ${s.phone}</div>
+    <hr>
+    <div>No: ${t.invoice}<br>Tgl: ${new Date(t.date).toLocaleString("id-ID")}<br>Kasir: ${t.cashier}<br>Plg: ${t.customer}</div>
+    <hr>
+    ${t.items.map(i => `<div>${i.name}<br>${i.qty} x ${rp(i.price)} = <b>${rp(Math.max(0, i.price * i.qty - i.disc))}</b></div>`).join("")}
+    <hr>
+    <div class="d-flex justify-content-between"><span>Subtotal</span><span>${rp(t.subtotal)}</span></div>
+    <div class="d-flex justify-content-between"><span>Diskon</span><span>${rp(t.discount)}</span></div>
+    <div class="d-flex justify-content-between fw-bold"><span>TOTAL</span><span>${rp(t.total)}</span></div>
+    <div class="d-flex justify-content-between"><span>Bayar (${t.method})</span><span>${rp(t.paid)}</span></div>
+    <div class="d-flex justify-content-between"><span>Kembali</span><span>${rp(t.change)}</span></div>
+    <hr>
+    <div class="text-center small">${s.footer}</div>
+  `;
+  receiptModalInst.show();
+}
+
+function printReceiptArea() {
+  const w = window.open("", "_blank", "width=360,height=550");
+  const widthCss = db.settings.paperSize === "58mm" ? "58mm" : "80mm";
+  w.document.write(`<html><body style="width:${widthCss};font-family:'Courier New',monospace;font-size:12px;">${document.getElementById("receiptBody").innerHTML}<script>window.print();<\/script></body></html>`);
+}
+
+/* PRODUK CRUD */
+function openProductModal(id = null) {
+  document.getElementById("prodCat").innerHTML = db.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+  if (id) {
+    const p = db.products.find(x => x.id === id);
+    document.getElementById("productModalTitle").innerText = "Edit Produk Roti";
+    prodId.value = p.id; prodCode.value = p.code; prodCat.value = p.catId; prodName.value = p.name;
+    prodCost.value = p.cost; prodPrice.value = p.price; prodStock.value = p.stock;
+    prodImg.value = p.img || ""; prodDate.value = p.prodDate; prodExp.value = p.expDate;
+  } else {
+    document.getElementById("productModalTitle").innerText = "Tambah Produk Roti";
+    prodId.value = ""; prodCode.value = "RT-" + String(db.products.length + 1).padStart(2, "0");
+    prodName.value = ""; prodCost.value = ""; prodPrice.value = ""; prodStock.value = 10;
+    prodImg.value = SAMPLE_IMG; prodDate.value = todayStr(); prodExp.value = daysOffset(3);
+  }
+}
+
+function saveProduct(e) {
+  e.preventDefault();
+  const idVal = prodId.value ? Number(prodId.value) : null;
+  const payload = {
+    id: idVal || Date.now(),
+    code: prodCode.value.trim(),
+    catId: Number(prodCat.value),
+    name: prodName.value.trim(),
+    cost: Number(prodCost.value),
+    price: Number(prodPrice.value),
+    stock: Number(prodStock.value),
+    img: prodImg.value.trim() || SAMPLE_IMG,
+    prodDate: prodDate.value,
+    expDate: prodExp.value
+  };
+  if (idVal) {
+    const idx = db.products.findIndex(x => x.id === idVal);
+    db.products[idx] = payload;
+  } else {
+    db.products.push(payload);
+    db.stockHistory.push({ date: new Date().toLocaleString("id-ID"), prodName: payload.name, type: "IN", qty: payload.stock, note: "Produk baru" });
+  }
+  saveDB();
+  prodModalInst.hide();
+  renderProductsTable();
+  notify("Data produk tersimpan.");
+}
+
+function deleteProduct(id) {
+  if (!confirm("Hapus produk ini?")) return;
+  db.products = db.products.filter(x => x.id !== id);
+  saveDB();
+  renderProductsTable();
+}
+
+function renderProductsTable() {
+  document.getElementById("productsTable").innerHTML = `
+    <table class="table table-hover table-sm small align-middle">
+      <thead><tr><th>Kode</th><th>Produk</th><th>Kategori</th><th>Modal</th><th>Jual</th><th>Stok</th><th>Exp</th><th>Aksi</th></tr></thead>
+      <tbody>${db.products.map(p => {
+        const cat = (db.categories.find(c => c.id == p.catId) || {}).name || "-";
+        return `<tr>
+          <td>${p.code}</td><td class="fw-semibold">${p.name}</td><td>${cat}</td>
+          <td>${rp(p.cost)}</td><td>${rp(p.price)}</td><td>${p.stock}</td><td>${p.expDate}</td>
+          <td>
+            <button class="btn btn-sm btn-outline-primary py-0" data-bs-toggle="modal" data-bs-target="#productModal" onclick="openProductModal(${p.id})"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-sm btn-outline-danger py-0" onclick="deleteProduct(${p.id})"><i class="bi bi-trash"></i></button>
+          </td></tr>`;
+      }).join("")}</tbody>
+    </table>`;
+}
+
+/* KATEGORI, STOK, PELANGGAN, KARYAWAN, LAPORAN, PENGATURAN */
+function addCategory(e) {
+  e.preventDefault();
+  db.categories.push({ id: Date.now(), name: catName.value.trim(), desc: catDesc.value.trim() });
+  saveDB(); e.target.reset(); renderCategoriesTable(); notify("Kategori ditambahkan.");
+}
+function deleteCategory(id) { db.categories = db.categories.filter(c => c.id !== id); saveDB(); renderCategoriesTable(); }
+function renderCategoriesTable() {
+  document.getElementById("categoriesTable").innerHTML = `
+    <table class="table table-sm small"><thead><tr><th>Kategori</th><th>Deskripsi</th><th>Aksi</th></tr></thead>
+    <tbody>${db.categories.map(c => `<tr><td class="fw-semibold">${c.name}</td><td>${c.desc || "-"}</td><td><button class="btn btn-sm btn-outline-danger py-0" onclick="deleteCategory(${c.id})"><i class="bi bi-trash"></i></button></td></tr>`).join("")}</tbody></table>`;
+}
+
+function populateStockSelects() {
+  const opts = db.products.map(p => `<option value="${p.id}">${p.name} (Stok: ${p.stock})</option>`).join("");
+  prodBatchItem.innerHTML = opts; wasteItem.innerHTML = opts;
+  prodBatchExp.value = daysOffset(3);
+}
+function addProduction(e) {
+  e.preventDefault();
+  const p = db.products.find(x => x.id == prodBatchItem.value);
+  const qty = Number(prodBatchQty.value);
+  p.stock += qty; p.prodDate = todayStr(); p.expDate = prodBatchExp.value;
+  db.stockHistory.push({ date: new Date().toLocaleString("id-ID"), prodName: p.name, type: "IN", qty, note: "Produksi: " + (prodBatchBaker.value || "-") });
+  saveDB(); e.target.reset(); populateStockSelects(); renderStockTables(); notify("Stok produksi ditambahkan.");
+}
+function addWaste(e) {
+  e.preventDefault();
+  const p = db.products.find(x => x.id == wasteItem.value);
+  const qty = Number(wasteQty.value);
+  if (qty > p.stock) return alert("Jumlah melebihi stok!");
+  p.stock -= qty;
+  db.waste.push({ date: todayStr(), prodName: p.name, qty, reason: wasteReason.value, loss: qty * p.cost, note: wasteNotes.value });
+  db.stockHistory.push({ date: new Date().toLocaleString("id-ID"), prodName: p.name, type: "WASTE", qty, note: wasteReason.value });
+  saveDB(); e.target.reset(); populateStockSelects(); renderStockTables(); notify("Produk terbuang dicatat.");
+}
+function renderStockTables() {
+  stockHistoryTable.innerHTML = `<h6 class="fw-bold">Riwayat Stok</h6><table class="table table-sm small"><thead><tr><th>Waktu</th><th>Produk</th><th>Tipe</th><th>Qty</th><th>Ket</th></tr></thead><tbody>${[...db.stockHistory].reverse().slice(0,15).map(h => `<tr><td>${h.date}</td><td>${h.prodName}</td><td><span class="badge ${h.type==='IN'?'bg-success':'bg-danger'}">${h.type}</span></td><td>${h.qty}</td><td>${h.note}</td></tr>`).join("")}</tbody></table>`;
+  wasteTable.innerHTML = `<h6 class="fw-bold">Laporan Produk Rusak / Terbuang</h6><table class="table table-sm small"><thead><tr><th>Tgl</th><th>Produk</th><th>Qty</th><th>Alasan</th><th>Rugi</th></tr></thead><tbody>${[...db.waste].reverse().map(w => `<tr><td>${w.date}</td><td>${w.prodName}</td><td>${w.qty}</td><td>${w.reason}</td><td>${rp(w.loss)}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function addCustomer(e) {
+  e.preventDefault();
+  db.customers.push({ id: Date.now(), name: custName.value.trim(), phone: custPhone.value.trim(), address: custAddr.value.trim() });
+  saveDB(); e.target.reset(); renderCustomersTable(); notify("Pelanggan disimpan.");
+}
+function deleteCustomer(id) { if (id === 1) return; db.customers = db.customers.filter(c => c.id !== id); saveDB(); renderCustomersTable(); }
+function renderCustomersTable() {
+  customersTable.innerHTML = `<table class="table table-sm small"><thead><tr><th>Nama</th><th>Telepon</th><th>Alamat</th><th>Aksi</th></tr></thead><tbody>${db.customers.map(c => `<tr><td class="fw-semibold">${c.name}</td><td>${c.phone}</td><td>${c.address || "-"}</td><td>${c.id!==1?`<button class="btn btn-sm btn-outline-danger py-0" onclick="deleteCustomer(${c.id})"><i class="bi bi-trash"></i></button>`:""}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function addEmployee(e) {
+  e.preventDefault();
+  db.users.push({ id: Date.now(), name: empName.value.trim(), position: empPos.value.trim(), role: empRole.value });
+  saveDB(); e.target.reset(); populateLoginAccounts(); renderEmployeesTable(); notify("Karyawan ditambahkan.");
+}
+function renderEmployeesTable() {
+  employeesTable.innerHTML = `<table class="table table-sm small"><thead><tr><th>Nama</th><th>Jabatan</th><th>Peran</th></tr></thead><tbody>${db.users.map(u => `<tr><td class="fw-semibold">${u.name}</td><td>${u.position}</td><td><span class="badge bg-dark">${u.role}</span></td></tr>`).join("")}</tbody></table>`;
+}
+
+function applyPeriodPreset() {
+  const v = repPeriod.value;
+  if (v === "daily") { repFrom.value = todayStr(); repTo.value = todayStr(); }
+  else if (v === "weekly") { repFrom.value = daysOffset(-6); repTo.value = todayStr(); }
+  else if (v === "monthly") { repFrom.value = todayStr().slice(0, 7) + "-01"; repTo.value = todayStr(); }
+  else if (v === "yearly") { repFrom.value = todayStr().slice(0, 4) + "-01-01"; repTo.value = todayStr(); }
+  else { repFrom.value = ""; repTo.value = ""; }
+  renderReports();
+}
+
+function getFilteredTrx() {
+  const from = repFrom.value, to = repTo.value;
+  return db.transactions.filter(t => {
+    const d = t.date.slice(0, 10);
+    if (from && d < from) return false;
+    if (to && d > to) return false;
+    return true;
+  });
+}
+
+function renderReports() {
+  const rows = getFilteredTrx();
+  const omzet = rows.reduce((s, t) => s + t.total, 0);
+  const profit = rows.reduce((s, t) => s + t.profit, 0);
+  const pCount = {};
+  rows.forEach(t => t.items.forEach(i => { pCount[i.name] = (pCount[i.name] || 0) + i.qty; }));
+  const sorted = Object.entries(pCount).sort((a, b) => b[1] - a[1]);
+  const best = sorted[0] ? `${sorted[0][0]} (${sorted[0][1]})` : "-";
+  const worst = sorted.length ? `${sorted[sorted.length - 1][0]} (${sorted[sorted.length - 1][1]})` : "-";
+
+  repSummary.innerHTML = `
+    <div class="col-6 col-md"><div class="bakery-card p-3"><small class="text-muted">Omzet</small><h6 class="fw-bold text-success mb-0">${rp(omzet)}</h6></div></div>
+    <div class="col-6 col-md"><div class="bakery-card p-3"><small class="text-muted">Keuntungan</small><h6 class="fw-bold text-primary mb-0">${rp(profit)}</h6></div></div>
+    <div class="col-6 col-md"><div class="bakery-card p-3"><small class="text-muted">Transaksi</small><h6 class="fw-bold mb-0">${rows.length}</h6></div></div>
+    <div class="col-6 col-md"><div class="bakery-card p-3"><small class="text-muted">Terlaris</small><div class="fw-bold small">${best}</div></div></div>
+    <div class="col-12 col-md"><div class="bakery-card p-3"><small class="text-muted">Terendah</small><div class="fw-bold small">${worst}</div></div></div>
+  `;
+
+  reportsTable.innerHTML = `<table class="table table-sm small"><thead><tr><th>Invoice</th><th>Tanggal</th><th>Kasir</th><th>Pelanggan</th><th>Metode</th><th>Total</th><th>Laba</th></tr></thead><tbody>${rows.map(t => `<tr><td>${t.invoice}</td><td>${new Date(t.date).toLocaleString("id-ID")}</td><td>${t.cashier}</td><td>${t.customer}</td><td>${t.method}</td><td class="fw-bold">${rp(t.total)}</td><td>${rp(t.profit)}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function exportCSV() {
+  const rows = getFilteredTrx();
+  let csv = "Invoice,Tanggal,Kasir,Pelanggan,Metode,Total,Keuntungan\n";
+  rows.forEach(t => { csv += `"${t.invoice}","${t.date}","${t.cashier}","${t.customer}","${t.method}",${t.total},${t.profit}\n`; });
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "laporan-penjualan-bakery.csv";
+  link.click();
+}
+
+function loadSettingsForm() {
+  setName.value = db.settings.storeName; setAddr.value = db.settings.address;
+  setPhone.value = db.settings.phone; setPaper.value = db.settings.paperSize; setFooter.value = db.settings.footer;
+}
+function saveSettings(e) {
+  e.preventDefault();
+  db.settings = { storeName: setName.value, address: setAddr.value, phone: setPhone.value, paperSize: setPaper.value, footer: setFooter.value };
+  saveDB();
+  document.getElementById("sidebarStoreName").innerText = db.settings.storeName;
+  notify("Pengaturan disimpan.");
+}
+
+populateLoginAccounts();
+</script>
+</body>
+</html>
